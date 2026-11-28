@@ -44,6 +44,8 @@ function world(on: On, w: World = {}) {
   on('session.turns', () => ({ value: w.turns ?? 0 }))
   on('prompt.submit', ($, e) => {
     if (e.text === 'blocked') return { drop: 'a hook beneath refused it' }
+    // An interrupt while the prompt is beneath: the engine rejects `next`.
+    if (e.text === 'cut') throw new Error('remote-cancel')
     prompts.push(e.context ?? [])
     return { text: e.text, context: e.context }
   })
@@ -148,6 +150,15 @@ test('a slash command or a refused prompt leaves the summary for the next prompt
   await $.prompt.submit(prompt('hi'))
   expect(w.prompts).toHaveLength(2)
   expect(w.prompts[1]![0]).toContain('Output of `mcp__precis__summarize` on the working directory:')
+})
+
+test('a prompt interrupted on its way in leaves the summary for the next prompt', async ($, on) => {
+  const w = world(on)
+  await $.session.start(start)
+  await $.prompt.submit(prompt('cut')).catch(() => undefined)
+  await $.prompt.submit(prompt('hi'))
+  expect(w.prompts).toHaveLength(1)
+  expect(w.prompts[0]![0]).toContain('Output of `mcp__precis__summarize` on the working directory:')
 })
 
 test('the token budget option sets the summary budget', { options: { token_budget: 8000 } }, async ($, on) => {

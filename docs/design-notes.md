@@ -597,9 +597,14 @@ the API leaves implicit, as observed on Claude Code 2.1.301 to 2.1.327:
   submit no prompts, so they don't get it. Subagents sometimes need not
   to know the repo, and a compaction summary already carries the paths
   the conversation used. A slash command's submission (or a prompt a hook
-  drops) leaves it for the next plain prompt, so a session that only runs
+  drops, or one interrupted before it entered) leaves it for the next
+  plain prompt, so a session that only runs
   a skill gets none; whether context attaches to a command's submission
-  is undocumented. Rewinding past the first prompt drops it for good. Until 0.2.2 it was a `classic.SessionStart`
+  is undocumented. On an interrupt (checked headless on 2.1.332) the
+  engine cuts the overview's precis run, which rejects `aborted` with
+  `next.signal` already aborted, so the hook logs nothing then; an
+  interrupt while the prompt is beneath makes `next` reject
+  `remote-cancel`. Either way the hook re-arms. Rewinding past the first prompt drops it for good. Until 0.2.2 it was a `classic.SessionStart`
   answer, but where an organization manages Claude Code (Team and
   Enterprise plans, any machine with managed settings) the built-in
   `cc-plugin-sec-default` continues past every `classic.*` hook of a

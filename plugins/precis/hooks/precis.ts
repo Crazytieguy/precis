@@ -45,11 +45,18 @@ export const register: Register = (on, options) => {
   on('prompt.submit', async ($, e, next) => {
     if (!armed || e.command !== undefined) return next(e)
     armed = false
-    const overview = await workingDirOverview($, (setup ??= setUp($)).binary, hasTool, tokenBudget)
-    if (overview === undefined) return next(e)
-    const entered = await next({ ...e, context: [...(e.context ?? []), overview] })
-    if (entered.drop !== undefined) armed = true
-    return entered
+    // Left for the next prompt unless this one entered: a hook beneath
+    // dropped it, or an interrupt abandoned the dispatch, while precis ran
+    // or beneath (where `next` rejects).
+    let hasEntered = false
+    try {
+      const overview = await workingDirOverview($, (setup ??= setUp($)).binary, hasTool, tokenBudget, next.signal)
+      const entered = await next(overview === undefined ? e : { ...e, context: [...(e.context ?? []), overview] })
+      hasEntered = entered.drop === undefined
+      return entered
+    } finally {
+      if (!hasEntered) armed = true
+    }
   })
 
   // Read's allow runs precis here, ahead of the permission check, so plan
@@ -137,13 +144,15 @@ async function workingDirOverview(
   binary: Promise<string | undefined>,
   hasTool: boolean,
   tokenBudget: number,
+  signal: AbortSignal,
 ): Promise<string | undefined> {
   const bin = await binary
   if (bin === undefined) return undefined
   const run = await $.process
     .run([bin, '--token-budget', String(tokenBudget), '.'], { timeoutMs: 60_000 })
     .catch((error: unknown) => {
-      $.ui.log(`precis: ${String(error)}`)
+      // The engine cuts the run when the dispatch is abandoned; that's no failure.
+      if (!signal.aborted) $.ui.log(`precis: ${String(error)}`)
       return undefined
     })
   if (run === undefined) return undefined
