@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5
+
+### Plugin
+
+- The overview of the working directory is no longer lost when you interrupt the first prompt of a session: it now comes with the next prompt you submit. Interrupting it also no longer logs a "HooksError: precis: $.process.run(...) aborted" error.
+
 ## 0.2.4
 
 ### Plugin
